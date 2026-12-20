@@ -39,6 +39,17 @@ between files.
 search everything you asked, everything the assistant answered, and every
 command and its output. A hit opens its turn with the words marked.
 
+**Workflows.** A workflow sits in the turn that ran it, as a card: its phases,
+the agents in each, and what the run returned. Open it for every agent's work
+and the script.
+
+**Waiting for you.** Sessions open in a terminal that wait on you are listed at
+the top of the sidebar, across projects: a question, a permission, another
+dialog, or a finished turn. The session's page says what it waits on. If it
+runs in a Rex terminal pane, you can answer from the page: matters shows the
+dialog as the terminal does and presses the option you pick, or types your next
+ask. Without Rex, answer in the session's own terminal.
+
 **Project brief.** Click a project's name to see your last ask,
 the sessions that ended unfinished and why, the knowledge you've settled on,
 and every file touched with the turns that touched it. Every line links to its
@@ -83,17 +94,6 @@ written says so: a pulsing dot in the sidebar, "Running" with how long ago it
 last moved, the subagents still at work, and a Refresh link to load what came
 since. Each session has a **Copy resume command** button for picking it
 up again in Claude Code.
-
-Workflows a turn ran show as a card in that turn: their phases, the agents in
-each, and what the run returned. Open one for every agent's work and the script.
-
-Sessions open in a terminal that wait on you are listed at the top of the
-sidebar under **Waiting for you**, across projects: a question, a permission,
-another dialog, or a finished turn. The session's page says what it waits on.
-If the session runs in a Rex terminal pane, you can answer from
-the page: matters shows the dialog as the terminal does and presses the option
-you pick, or types your next ask, after checking that the pane still runs that
-session. Without Rex, answer in the session's own terminal.
 
 The sliders button at the top of the sidebar picks a theme (Paper, Warm or
 Library), Auto, Light or Dark, and the order of every session's turns. The
@@ -147,6 +147,8 @@ MATTERS_MODEL=sonnet matters start
 - Nothing is sent anywhere until you extract knowledge. Then only the sessions
   you picked (and your instruction files) go to Claude, through your own Claude
   Code, with secrets redacted first.
+- Nothing is typed into a terminal until you answer from a session's page. Then
+  only into a Rex pane that matters has just checked still runs that session.
 
 ## Development
 
@@ -158,5 +160,3 @@ uv run matters serve   # the viewer, from this checkout
 make check             # tests, lint, format check and strict types; every change must pass
 make help              # all targets
 ```
-
-Design notes are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
