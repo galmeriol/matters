@@ -11,4 +11,5 @@ dist/
 AGENTS.md
 .DS_Store
 .vscode/
-docs/
+docs/*
+!docs/media/
