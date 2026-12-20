@@ -13,7 +13,16 @@ from typing import Any
 
 from matters.clock import moment
 from matters.jsonl import json_lines
-from matters.session import AgentRun, Entry, Part, Session, SourceRef, Tokens, ToolCall
+from matters.session import (
+    AgentRun,
+    Entry,
+    Part,
+    Session,
+    SourceRef,
+    Tokens,
+    ToolCall,
+    WorkflowRun,
+)
 from matters.sources import claude_tags
 
 IMAGE_TYPES = frozenset({"image/png", "image/jpeg", "image/gif", "image/webp"})
@@ -178,7 +187,12 @@ class Journal:
                 entries[first] = replace(entries[first], tokens=tokens)
         return cls(tuple(records), tuple(entries), tuple(stamps), title, cwd)
 
-    def to_session(self, path: Path, agents: tuple[AgentRun, ...] = ()) -> Session:
+    def to_session(
+        self,
+        path: Path,
+        agents: tuple[AgentRun, ...] = (),
+        workflows: tuple[WorkflowRun, ...] = (),
+    ) -> Session:
         return Session(
             id=path.stem,
             provider="claude-code",
@@ -188,6 +202,7 @@ class Journal:
             started_at=self.stamps[0] if self.stamps else None,
             ended_at=self.stamps[-1] if self.stamps else None,
             agents=agents,
+            workflows=workflows,
         )
 
     def calls_to(self, tools: frozenset[str]) -> list[ToolCall]:

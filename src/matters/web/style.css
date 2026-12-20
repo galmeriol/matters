@@ -2,7 +2,8 @@
 
    Themes. Each is one set of tokens on <html data-theme>, every colour a light-dark() pair:
    Auto follows the system, data-mode="light" or "dark" forces one. What a colour means
-   holds in every theme: --err is a failure, --live something still running, --add-ink and
+   holds in every theme: --err is a failure, --live something still running, --wait a
+   session that waits on you, --add-ink and
    --del-ink a diff, --mark a search hit or the target you jumped to. Accent, selection and
    lanes stay clear of those hues, and every text colour meets WCAG AAA (7:1) on its
    background; tests/test_palette.py checks both, for every theme in both modes. */
@@ -15,6 +16,7 @@
   --add-bg: light-dark(#e1eedb, #142c19); --add-ink: light-dark(#0d4718, #b0e6bb);
   --del-bg: light-dark(#f6dfd9, #3a1610); --del-ink: light-dark(#7c1a0d, #ffbcae); --err: light-dark(#9a1a0a, #ff9a85);
   --live: light-dark(#0d4718, #b0e6bb);
+  --wait: light-dark(#5a1f8a, #d2b4ff);  /* a session that waits on you: its own hue */
   /* Selection (where you are), timeline lanes, the rail's surface and the frame's rules. */
   --sel-bg: light-dark(#121212, #ecece6); --sel-ink: light-dark(#f4f4ef, #121212);
   --lane: light-dark(#121212, #ecece6); --lane-hover: light-dark(#0a3a9e, #a8c1ff);
@@ -64,7 +66,7 @@
   --paper: light-dark(#1c3229, #0f1f18); --sheet: light-dark(#24402f, #16291f);
   --ink: light-dark(#eef2ec, #e3ece5); --ink-2: light-dark(#d0dbd3, #b9cbbf); --rule: light-dark(#35503f, #2a4034);
   --accent: light-dark(#cde9d6, #b9dcc4); --sel-bg: light-dark(#efe2b0, #e6d7a0); --sel-ink: light-dark(#1c3229, #10201a);
-  --live: light-dark(#9ee6bb, #9ee6bb); --edge: light-dark(#35503f, #2a4034);
+  --live: light-dark(#9ee6bb, #9ee6bb); --wait: light-dark(#efe5ff, #efe5ff); --edge: light-dark(#35503f, #2a4034);
   --frame-rule: 1px solid var(--rule); --grain: none; --card: light-dark(#31503f, #2a4435);
   --card-ink-2: light-dark(#e2e9e4, #d2ddd5);  /* muted text on the card, kept at 7:1 */
 }
@@ -1077,3 +1079,75 @@ pre.clip { max-height: 24rem; -webkit-mask-image: linear-gradient(#000 78%, tran
            mask-image: linear-gradient(#000 78%, transparent); }
 .unclip { display: block; margin: -.2rem 0 .6rem; font-size: .74rem; padding: .2rem .6rem; }
 .layer .unclip { margin: .3rem .7rem .6rem; }
+
+/* Waiting for you: in the rail, the running sessions that can't go on without you, across
+   projects; a dialog (a question, a permission) is a filled mark, a finished turn a ring. */
+.inbox { margin-top: .85rem; }
+.inbox-head { display: flex; align-items: center; gap: .4rem; margin: 0 0 .3rem; font: 650 .7rem/1.3 var(--ui);
+              letter-spacing: .09em; text-transform: uppercase; color: var(--wait); }
+.inbox-head .n { margin-left: auto; font: 600 .7rem/1 var(--mono); letter-spacing: 0; }
+.inbox ul { list-style: none; margin: 0; padding: 0; border-left: 2px solid var(--wait); }
+.inbox li a { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: .4rem;
+              padding: .18rem .45rem; color: var(--ink); text-decoration: none; font-size: .8rem; }
+.inbox li a:hover .title { text-decoration: underline; }
+.inbox li a[aria-current] { background: var(--sel-bg); color: var(--sel-ink); }
+.inbox li a[aria-current] .what { color: var(--sel-ink); }
+.inbox li a[aria-current] .wait-mark { border-color: var(--sel-ink); }
+.inbox li a[aria-current] .wait-mark:not(.wait-turn) { background: var(--sel-ink); }
+.inbox .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.inbox .what { font: .7rem var(--mono); color: var(--ink-2); white-space: nowrap; }
+.inbox-more { margin: .2rem 0 0 .6rem; font-size: .72rem; }
+.wait-mark { display: inline-block; flex: none; width: .5rem; height: .5rem; border-radius: 50%;
+             background: var(--wait); border: 1.5px solid var(--wait); }
+.wait-mark.wait-turn { background: none; }
+.inbox .wait-mark { align-self: center; }
+.group .figure .wait-mark { margin-right: .3rem; align-self: center; }
+.group .figure i.wait { color: var(--wait); }
+
+/* On the session's page: what it waits on, and the way to answer from here. */
+.waiting { margin: 1.2rem 2.75rem 0; padding: .75rem 1rem .9rem; max-width: 72ch; background: var(--sheet);
+           border: 1px solid var(--rule); border-left: 4px solid var(--wait); }
+.waiting-head { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; margin: 0; font-size: .85rem; }
+.waiting-head b { color: var(--wait); font: 650 .72rem/1.3 var(--ui); letter-spacing: .09em; text-transform: uppercase; }
+.waiting-head .icon { color: var(--wait); }
+.waiting-head span { color: var(--ink-2); }
+.asked { margin-top: .6rem; }
+.asked-header { font: 600 .7rem/1.3 var(--mono); color: var(--ink-2); }
+.asked-text { margin: .45rem 0 0; font: 1.02rem/1.45 var(--read); }
+.asked-text code { font-size: .85rem; overflow-wrap: anywhere; }
+.asked-options { margin: .3rem 0 0; padding-left: 1.2rem; font-size: .9rem; }
+.answer { margin-top: .8rem; padding-top: .7rem; border-top: 1px solid var(--rule); }
+.answer-title { display: block; margin: 0 0 .45rem; font-weight: 600; }
+.answer-options { display: flex; flex-direction: column; align-items: flex-start; gap: .3rem; }
+.answer-options button { display: inline-flex; gap: .5rem; align-items: baseline; text-align: left; }
+.answer-options .key { font: 600 .72rem var(--mono); }
+.answer textarea { display: block; width: 100%; padding: .45rem .6rem; font: .95rem/1.45 var(--ui); color: var(--ink);
+                   background: var(--paper); border: 1px solid var(--ink); border-radius: 0; resize: vertical; }
+.answer-actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: baseline; margin: .45rem 0 0; font-size: .78rem; }
+.answer-how, .answer-where { margin: .5rem 0 0; font-size: .78rem; }
+.answer-screen { margin-top: .6rem; }
+.answer-screen > summary { cursor: pointer; font: 600 .78rem/1.4 var(--ui); color: var(--ink-2); }
+.answer-screen pre { margin: .35rem 0 0; padding: .5rem .7rem; max-height: 22rem; overflow: auto; font: .74rem/1.35 var(--mono);
+                     background: var(--code); color: var(--ink); white-space: pre; }
+.answer-note { margin: 1.2rem 2.75rem 0; padding: .45rem .8rem; max-width: 72ch; font-size: .88rem; background: var(--sheet);
+               border: 1px solid var(--rule); border-left: 4px solid var(--ink); }
+.answer-note.failed { border-left-color: var(--err); color: var(--err); }
+
+/* A workflow a turn ran: its phases, in order, each with the agents that ran in it. */
+.flow-phases { list-style: none; margin: .55rem 0 0; padding: 0; counter-reset: phase; }
+.flow-phases > li { counter-increment: phase; display: flex; flex-wrap: wrap; gap: .25rem .5rem; align-items: baseline;
+                    padding: .25rem 0; border-top: 1px dotted var(--rule); font-size: .85rem; }
+.flow-phase { font-weight: 650; }
+.flow-phase::before { content: counter(phase) ". "; font: .74rem var(--mono); color: var(--ink-2); }
+.flow-agents { display: flex; flex-wrap: wrap; gap: .25rem; flex-basis: 100%; }
+.flow-agent { max-width: 30ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 .4rem;
+              font: .74rem/1.6 var(--mono); color: var(--ink); text-decoration: none; border: 1px solid var(--rule); }
+.flow-agent:hover { border-color: var(--ink); text-decoration: underline; }
+.flow-agent.failed { border-color: var(--err); color: var(--err); }
+.flow-agent.running { border-color: var(--live); color: var(--live); }
+.flow-agent.open { border-style: dashed; }
+.flow-agent.on { background: var(--sel-bg); color: var(--sel-ink); border-color: var(--sel-bg); }
+.flow-error { margin: .5rem 0 0; color: var(--err); font-size: .88rem; overflow-wrap: anywhere; }
+.flow-said { margin: .1rem 0 0; font-size: .85rem; color: var(--ink-2); }
+.flow-script > summary { cursor: pointer; }
+.flow-stage .label .quiet { margin-left: .4rem; text-transform: none; letter-spacing: 0; font-weight: 400; }

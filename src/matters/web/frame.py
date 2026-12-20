@@ -2,6 +2,7 @@
 moving between projects and sessions never needs a trip back to an index page."""
 
 from collections.abc import Sequence
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from html import escape
 from importlib.resources import files
@@ -12,6 +13,7 @@ from matters.brief import Loose
 from matters.clock import now
 from matters.session import Session
 from matters.timeline import Timeline
+from matters.waiting import Waiting
 from matters.web.icons import FAVICON, SPRITE, icon, mark
 from matters.web.library import Library, by_recency, project_href, project_key
 from matters.web.orders import ORDERS
@@ -38,6 +40,7 @@ REMEMBERED = (
     "}catch(e){}</script>"
 )
 RECENT = timedelta(days=7)  # a project with a session this recent starts unfolded
+INBOX_ROWS = 8  # sessions named in the rail's inbox before the rest are a count
 # The projects you folded or unfolded yourself, applied as soon as the rail is parsed, so it
 # never shows the default first. Your fold wins, even on the project you are reading.
 KEPT_FOLDS = (
@@ -69,8 +72,13 @@ def rail(library: Library, here: str, current: Session | None = None, query: str
     where a page number would be. A ring marks a session that ended unfinished, a pulse
     one still being written. A project folds; it starts open while it is recent."""
     at = now()
+    waiting = library.waiting
+    now_on = Now(
+        {w.session.id: w for w in waiting},
+        frozenset(sid for sid, r in library.running.items() if r.status == "busy"),
+    )
     groups = "".join(
-        _rail_group(project, sessions, current, here, at)
+        _rail_group(project, sessions, current, here, at, now_on)
         for project, sessions in library.projects().items()
     )
     review = (
@@ -87,10 +95,52 @@ def rail(library: Library, here: str, current: Session | None = None, query: str
         aria-label="Filter sessions, or press Enter to search everything" autocomplete="off">
     </form>
     <p class="rail-links"><a class="rail-link{" on" if here.startswith("/knowledge") else ""}" href="/knowledge">{icon("bulb")}Knowledge{review}</a></p>
+    {inbox(waiting, current)}
   </div>
   <div class="rail-list"><p class="contents">Contents</p>{groups}</div>
 </nav>
 <script>{KEPT_FOLDS}</script>"""
+
+
+@dataclass(frozen=True, slots=True)
+class Now:
+    """What the rail knows about the sessions with a process: which wait on you, and
+    which are busy (still at work, however long since they last wrote)."""
+
+    waits: dict[str, Waiting] = field(default_factory=dict)
+    busy: frozenset[str] = frozenset()
+
+    def is_live(self, session: Session, at: datetime) -> bool:
+        return session.id in self.busy or session.is_live(at)
+
+
+def inbox(waiting: list[Waiting], current: Session | None = None) -> str:
+    """The running sessions that wait on you, across every project: open dialogs first
+    (a question, a permission), then those whose turn is done, each a way to the place
+    on its page where it can be answered."""
+    if not waiting:
+        return ""
+    rows = []
+    for w in waiting[:INBOX_ROWS]:
+        session = w.session
+        name = w.running.name or session.project.name or str(session.project)
+        here = ' aria-current="page"' if session is current else ""
+        rows.append(
+            f'<li class="wait-{w.kind}"><a href="/s/{quote(session.id)}#waiting"{here} '
+            f'title="{escape(clip(first_line(session.headline), 200))}">'
+            f'<span class="wait-mark wait-{w.kind}" aria-hidden="true"></span>'
+            f'<span class="title">{escape(clip(name, 40))}</span>'
+            f'<span class="what">{escape(clip(w.headline, 40))}</span></a></li>'
+        )
+    more = len(waiting) - INBOX_ROWS
+    rest = f'<p class="inbox-more quiet">and {more} more</p>' if more > 0 else ""
+    dialogs = sum(1 for w in waiting if w.is_dialog)
+    count = f'<span class="n">{len(waiting)}</span>'
+    if dialogs and dialogs < len(waiting):
+        count = f'<span class="n" title="dialogs open, of all that wait">{dialogs} of {len(waiting)}</span>'
+    return f"""<section class="inbox" aria-label="Waiting for you">
+  <h2 class="inbox-head">{icon("waiting")}Waiting for you{count}</h2>
+  <ul>{"".join(rows)}</ul>{rest}</section>"""
 
 
 def appearance() -> str:
@@ -137,19 +187,24 @@ def sessions_list(sessions: Sequence[Session], current: Session | None = None) -
 
 
 def _rail_group(
-    project: Path, sessions: list[Session], current: Session | None, here: str, at: datetime
+    project: Path,
+    sessions: list[Session],
+    current: Session | None,
+    here: str,
+    at: datetime,
+    now_on: "Now",
 ) -> str:
     """A project's heading folds its sessions. It starts open while you are reading one of
     them or one was at work in the last week; your own fold, kept in the browser, wins."""
     link = project_href(project)
     on = ' class="on" aria-current="page"' if here == link else ""
-    rows = "".join(_rail_row(s, s is current, at) for s in sessions)
+    rows = "".join(_rail_row(s, s is current, at, now_on) for s in sessions)
     recent = any(s is current for s in sessions) or any(
         _within(s.last_activity, at, RECENT) for s in sessions
     )
     live = (
         '<span class="pulse" title="A session here is still being written"></span>'
-        if any(s.is_live(at) for s in sessions)
+        if any(now_on.is_live(s, at) for s in sessions)
         else ""
     )
     return f"""<details class="group" data-key="{escape(project_key(project))}" data-open="{int(recent)}"{" open" if recent else ""}>
@@ -161,7 +216,7 @@ def _within(moment: datetime | None, at: datetime, span: timedelta) -> bool:
     return moment is not None and at - moment <= span
 
 
-def _rail_row(session: Session, is_current: bool, at: datetime) -> str:
+def _rail_row(session: Session, is_current: bool, at: datetime, now_on: "Now") -> str:
     """Title, a dotted leader, then its work time where a page number would be; the day
     it started below. A session with nothing to call it by is set quietly as untitled.
     The one you are reading opens into a card: its day and asks, and when it was worked."""
@@ -177,7 +232,7 @@ def _rail_row(session: Session, is_current: bool, at: datetime) -> str:
         else f'<span class="date">{day}</span>'
     )
     return f"""<li data-filter="{escape(words)}"><a href="/s/{quote(session.id)}"{attrs} title="{escape(clip(title, 200))}">
-  <span class="title">{escape(clip(title, 90))}</span><span class="leader" aria-hidden="true"></span><span class="figure">{_rail_figure(session, at)}</span>
+  <span class="title">{escape(clip(title, 90))}</span><span class="leader" aria-hidden="true"></span><span class="figure">{_rail_figure(session, at, now_on)}</span>
   {below}</a></li>"""
 
 
@@ -197,8 +252,16 @@ def _rail_strip(session: Session) -> str:
     return f'<span class="strip" aria-hidden="true">{marks}</span>'
 
 
-def _rail_figure(session: Session, at: datetime) -> str:
-    if session.is_live(at):
+def _rail_figure(session: Session, at: datetime, now_on: Now) -> str:
+    if waiting := now_on.waits.get(session.id):
+        mark = (
+            f'<span class="wait-mark wait-{waiting.kind}" title="Waiting for you: {escape(waiting.headline)}" '
+            'aria-label="waiting for you"></span>'
+        )
+        return mark + (
+            '<i class="wait">waiting</i>' if waiting.is_dialog else '<i class="wait">your turn</i>'
+        )
+    if now_on.is_live(session, at):
         return '<span class="pulse" title="Still being written" aria-label="running"></span><i>writing</i>'
     figure = short_duration(Timeline.of(session).active_seconds)
     if loose := Loose.of(session):

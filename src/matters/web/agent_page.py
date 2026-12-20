@@ -9,7 +9,7 @@ from matters.clock import now
 from matters.session import AgentRun, Entry, Session
 from matters.web.frame import layout, rail
 from matters.web.icons import icon
-from matters.web.library import Library, project_href
+from matters.web.library import Library, project_href, workflow_href
 from matters.web.markdown import render_markdown
 from matters.web.text import ago, clip, first_line, plural
 from matters.web.tool_views import step_html
@@ -43,6 +43,12 @@ def _parts(view: RunView) -> tuple[str, str]:
     back = f"/s/{quote(session.id)}" + (f"#t{turn}" if turn else "")
     where = f"turn {turn}" if turn else "the session"
     facts = " · ".join(escape(f) for f in view.facts)
+    if flow := session.workflow_of(run.id):
+        phase = f", phase {escape(run.phase)}" if run.phase else ""
+        facts += (
+            f' · in the workflow <a href="{escape(workflow_href(session, flow.id))}" data-panel>'
+            f"{escape(flow.name)}</a>{phase}"
+        )
     head = f"""<p class="kicker"><a href="{escape(project_href(project))}">{escape(project.name or str(project))}</a>
     <span><a href="/s/{quote(session.id)}">{escape(clip(first_line(session.headline), 60))}</a></span></p>
   <p class="agent-head inline">{icon("agent")}<span>Subagent</span><span class="agent-kind">{escape(run.kind)}</span>

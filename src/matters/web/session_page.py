@@ -41,7 +41,8 @@ from matters.web.text import (
 )
 from matters.web.timeline_view import TimelineView
 from matters.web.tool_views import step_html
-from matters.web.work_views import RunView, task_chips, task_row
+from matters.web.waiting_view import Note, WaitingView
+from matters.web.work_views import FlowView, RunView, task_chips, task_row
 
 OPEN_HEAD = 3  # turns left open in a long session, at the end it is read from
 CHAPTER = 10  # turns per folded chapter after them
@@ -73,11 +74,14 @@ def session_page(
     view: TimelineView | None = None,
     at: datetime | None = None,
     newest_first: bool = False,
+    waiting: WaitingView | None = None,
+    note: Note | None = None,
 ) -> str:
-    """The page as of `at` (now): a session still being written says so. Its turns read
-    from the first, or from the newest."""
+    """The page as of `at` (now): a session still being written says so, and one that
+    waits on you says on what, first. Its turns read from the first, or from the newest."""
     view = view or TimelineView("", {}, {})
-    return SessionPage(library, session, view, at or now(), newest_first).to_html()
+    page = SessionPage(library, session, view, at or now(), newest_first, waiting, note)
+    return page.to_html()
 
 
 @dataclass
@@ -87,10 +91,14 @@ class SessionPage:
     view: TimelineView
     at: datetime
     newest_first: bool = False
+    waiting: WaitingView | None = None
+    note: Note | None = None  # what an answer from here just did
 
     @cached_property
     def live(self) -> bool:
-        return self.session.is_live(self.at)
+        """Still being written: it recorded something lately, or its process is busy."""
+        running = self.library.running.get(self.session.id)
+        return self.session.is_live(self.at) or (running is not None and running.status == "busy")
 
     @cached_property
     def turns(self) -> list[Turn]:
@@ -127,6 +135,7 @@ class SessionPage:
   {self.resume()}
   {self.glance()}
 </header>
+{self.note.to_html() if self.note else ""}{self.waiting.to_html() if self.waiting else ""}
 {self.view.section}
 <div class="reading">
   <article class="turns" data-order="{self.order}" data-newest="{self.newest}">{self.chapters()}{self.to_newest()}</article>
@@ -148,6 +157,11 @@ class SessionPage:
         the assistant never marked done."""
         if not (last := len(self.turns)):
             return ""
+        if self.waiting:
+            return (
+                f'<p class="ended live"><b>Open</b>in a terminal, '
+                f'<a href="#waiting">waiting for you</a> · <a href="#t{last}">Turn {last}</a></p>'
+            )
         if self.live:
             return self.running(last)
         unfinished = self.tasks.unfinished
@@ -330,6 +344,7 @@ class Glance:
             self.asks(),
             self.tasks(),
             self.agents(),
+            self.workflows(),
             self.files(),
             self.checks(),
             self.knowledge(),
@@ -390,6 +405,20 @@ class Glance:
             f"{plural(calls, 'tool call')} between them",
             f"{failed} failed" if failed else "open one for its run",
             "Helpers the assistant sent off to work on their own; open one to see its run",
+        )
+
+    def workflows(self) -> Figure | None:
+        if not (flows := self.page.session.workflows):
+            return None
+        agents = sum(max(f.agent_count or 0, len(f.agents)) for f in flows)
+        failed = sum(1 for f in flows if f.failed)
+        return Figure(
+            "#index-workflows",
+            "Workflows",
+            str(len(flows)),
+            f"{plural(agents, 'agent')} in their phases",
+            f"{failed} failed" if failed else "open one for its phases",
+            "Scripts the assistant ran to send agents off in phases; open one to see them",
         )
 
     def files(self) -> Figure | None:
@@ -473,7 +502,13 @@ class IndexPart:
 
     @classmethod
     def all_of(cls, page: SessionPage) -> list["IndexPart"]:
-        found = (cls.turns(page), cls.files(page), cls.tasks(page), cls.agents(page))
+        found = (
+            cls.turns(page),
+            cls.files(page),
+            cls.tasks(page),
+            cls.agents(page),
+            cls.workflows(page),
+        )
         return [part for part in found if part]
 
     @classmethod
@@ -522,6 +557,19 @@ class IndexPart:
         heading = f'Subagents <span class="n">{n}</span>'
         return cls("agents", "Agents", n, heading, f'<ul class="agent-list">{rows}</ul>')
 
+    @classmethod
+    def workflows(cls, page: SessionPage) -> "IndexPart | None":
+        session = page.session
+        if not (n := len(session.workflows)):
+            return None
+        started = session.started_in()
+        rows = "".join(
+            FlowView(session, flow, page.at).index_row(started.get(flow.id))
+            for flow in session.workflows
+        )
+        heading = f'Workflows <span class="n">{n}</span>'
+        return cls("workflows", "Workflows", n, heading, f'<ul class="agent-list">{rows}</ul>')
+
     def to_html(self) -> str:
         return f"""<section class="index-part" id="index-{self.key}" data-tab="{self.tab}" data-count="{self.count}">
   <h2 class="label">{self.heading}</h2>{self.body}</section>"""
@@ -545,6 +593,7 @@ class TurnView:
         ask = ask_html(turn.ask) if turn.ask else ""
         at = self.page.at
         agents = "".join(RunView(session, run, at).card() for run in session.agents_in(turn))
+        agents += "".join(FlowView(session, flow, at).card() for flow in session.workflows_in(turn))
         events = "".join(event_html(e) for e in turn.events)
         return (
             f'<section class="turn" id="t{n}"><a class="num" href="#t{n}" aria-label="Turn {n}">{n}</a>'

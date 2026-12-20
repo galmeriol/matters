@@ -1,0 +1,1 @@
+{"agentType": "workflow-subagent", "isBuiltIn": true, "description": "draft:ink", "workflowPhase": "Draft", "spawnDepth": 1, "model": "claude-haiku-5-5", "finished": true}

@@ -1,0 +1,28 @@
+{
+ "runId": "wf_3f9a1c2b7d4e",
+ "taskId": "w7k2p9",
+ "timestamp": "2026-12-01T09:00:06Z",
+ "script": "export const meta = {\n  name: 'haiku-review',\n  description: 'Draft two haiku, then pick the better one',\n  phases: [{ title: 'Draft' }, { title: 'Review', detail: 'one judge, one sentence' }],\n}\nconst drafts = await parallel(['ink', 'paper'].map(t => () =>\n  agent(`Write a haiku about ${t}.`, { label: `draft:${t}`, phase: 'Draft' })))\nconst verdict = await agent(`Pick the better haiku:\\n${drafts.join('\\n\\n')}`, { label: 'review', phase: 'Review' })\nreturn { winner: 'ink', verdict }\n",
+ "status": "completed",
+ "workflowName": "haiku-review",
+ "summary": "Draft two haiku, then pick the better one",
+ "phases": [
+  {
+   "title": "Draft"
+  },
+  {
+   "title": "Review",
+   "detail": "one judge, one sentence"
+  }
+ ],
+ "agentCount": 3,
+ "totalTokens": 56866,
+ "totalToolCalls": 0,
+ "durationMs": 9100,
+ "result": {
+  "winner": "ink",
+  "verdict": "The ink haiku: its image is concrete and surprising."
+ },
+ "workflowProgress": [],
+ "logs": []
+}

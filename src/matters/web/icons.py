@@ -35,6 +35,12 @@ _PATHS = {
     '<path d="M6 7.7v8.6M6 10.5c0 1.5 1 2.5 3 2.5h6.8"/>',
     "tasks": '<path d="m4 6.5 1.6 1.6L8.5 5M4 13.5l1.6 1.6 2.9-3.1"/><path d="M11.5 7h8.5M11.5 14h8.5"/>'
     '<rect x="4" y="18" width="4" height="3" rx=".6"/><path d="M11.5 19.5h8.5"/>',
+    # a workflow: one line fanning out into a phase of runs, gathered into the next
+    "workflow": '<circle cx="4.5" cy="12" r="2"/><circle cx="12" cy="6" r="2"/><circle cx="12" cy="18" r="2"/>'
+    '<circle cx="19.5" cy="12" r="2"/><path d="M6.3 11 10.2 7M6.3 13l3.9 4M13.8 7l3.9 4M13.8 17l3.9-4"/>',
+    # a session that waits on you: a speech mark with a pause in it
+    "waiting": '<path d="M4.5 5.5h15a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 3.5V17.5h-1A1.5 1.5 0 0 1 3 16V7a1.5 1.5 0 0 1 1.5-1.5z"/>'
+    '<path d="M10 10v3.5M14 10v3.5"/>',
 }
 
 SPRITE = (

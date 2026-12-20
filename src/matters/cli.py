@@ -66,6 +66,8 @@ def _serve(port: int, *, open_browser: bool) -> int:
     from matters.errors import SettingError
     from matters.llm.registry import from_env
     from matters.paths import state_dir
+    from matters.rex import RexTerminal
+    from matters.sources.claude_live import ClaudeAgents
     from matters.web import daemon
     from matters.web.app import serve
     from matters.workbench import Workbench
@@ -91,7 +93,7 @@ def _serve(port: int, *, open_browser: bool) -> int:
     if open_browser:
         webbrowser.open(url)
     with contextlib.suppress(KeyboardInterrupt), daemon.recorded(port):
-        serve(all_sources(), port, bench)
+        serve(all_sources(), port, bench, ClaudeAgents(), RexTerminal())
     return 0
 
 

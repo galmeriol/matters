@@ -30,10 +30,11 @@ def folder_of(session_file: Path) -> Path:
 
 
 def last_changed(session_file: Path) -> tuple[int, ...]:
-    """When a session last changed: its file, and its subagents' (a running agent grows)."""
-    folder = folder_of(session_file)
-    subagents = sorted(p.stat().st_mtime_ns for p in folder.iterdir()) if folder.is_dir() else []
-    return (session_file.stat().st_mtime_ns, *subagents)
+    """When a session last changed: its file, and everything in the folder beside it (a
+    running agent grows; a workflow adds agents and rewrites its record)."""
+    folder = session_file.with_suffix("")
+    beside = sorted(p.stat().st_mtime_ns for p in folder.rglob("*")) if folder.is_dir() else []
+    return (session_file.stat().st_mtime_ns, *beside)
 
 
 class Notices(dict[str, Notice]):
@@ -66,7 +67,11 @@ class AgentFile:
 
     @classmethod
     def all_beside(cls, session_file: Path) -> list["AgentFile"]:
-        return [cls(f) for f in sorted(folder_of(session_file).glob("agent-*.jsonl"))]
+        return cls.all_in(folder_of(session_file))
+
+    @classmethod
+    def all_in(cls, folder: Path) -> list["AgentFile"]:
+        return [cls(f) for f in sorted(folder.glob("agent-*.jsonl"))]
 
     @property
     def agent_id(self) -> str:
@@ -134,18 +139,19 @@ class Evidence:
             model=str(self.meta.get("model") or self.outcome.get("resolvedModel") or ""),
             status=self.status,
             report=self.report,
-            duration_ms=_number(
+            duration_ms=first_number(
                 self.notice.get("duration_ms"),
                 self.outcome.get("totalDurationMs"),
                 self.journal.elapsed_ms,
             ),
             tokens=self.tokens,
-            tool_uses=_number(
+            tool_uses=first_number(
                 self.notice.get("tool_uses"),
                 self.outcome.get("totalToolUseCount"),
                 self.journal.tool_calls if self.file else None,
             ),
             background=bool(self.outcome.get("isAsync") or self.given.get("run_in_background")),
+            phase=str(self.meta.get("workflowPhase") or ""),
         )
 
     @property
@@ -176,7 +182,7 @@ class Evidence:
 
     @property
     def tokens(self) -> int | None:
-        found = _number(self.notice.get("subagent_tokens"), self.outcome.get("totalTokens"))
+        found = first_number(self.notice.get("subagent_tokens"), self.outcome.get("totalTokens"))
         if found is None and self.journal.steps:
             return sum(e.tokens.total for e in self.journal.steps if e.tokens) or None
         return found
@@ -200,7 +206,7 @@ def _claim(unclaimed: dict[str, AgentFile], call: ToolCall) -> AgentFile | None:
     return unclaimed.pop(agent_id, None)
 
 
-def _number(*candidates: Any) -> int | None:
+def first_number(*candidates: Any) -> int | None:
     """The first candidate that reads as a whole number."""
     for value in candidates:
         if isinstance(value, int) and not isinstance(value, bool):

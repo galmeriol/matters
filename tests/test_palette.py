@@ -28,6 +28,7 @@ TEXT = [
     ("live", "paper"), ("live", "sheet"),  # "Running", "running"
     ("sel-ink", "sel-bg"),  # where you are: the current session, the open tab
     ("ink", "card"), ("ink-2", "card"),  # the rail's card for the session you are reading
+    ("wait", "paper"), ("wait", "sheet"), ("wait", "rail-bg"), ("wait", "card"),  # waits on you
 ]  # fmt: skip
 # Drawn shapes, not text: (mark, background)
 SHAPES = [
@@ -41,6 +42,10 @@ APART = [
     ("live", "lane"),
     ("err", "lane-lo"),  # a failed check among the shades of token use
     ("live", "accent"),
+    ("wait", "err"),  # waits on you, failed
+    ("wait", "live"),  # waits on you, still at work
+    ("wait", "accent"),
+    ("wait", "mark"),
     ("mark", "sel-bg"),  # a search hit, where you are
     ("mark", "paper"),
     ("sel-bg", "paper"),
@@ -48,9 +53,9 @@ APART = [
 # The rail of a theme that gives it a surface of its own: its text and marks.
 RAIL_TEXT = [
     ("ink", "paper"), ("ink-2", "paper"), ("ink", "sheet"), ("sel-ink", "sel-bg"),
-    ("ink", "card"), ("card-ink-2", "card"),
+    ("ink", "card"), ("card-ink-2", "card"), ("wait", "paper"), ("wait", "card"),
 ]  # fmt: skip
-RAIL_SHAPES = [("live", "paper")]
+RAIL_SHAPES = [("live", "paper"), ("wait", "paper")]
 
 
 def block(selector: str) -> str:

@@ -7,9 +7,8 @@ __pycache__/
 dist/
 .venv.nosync/
 .env
-matters-serve.log
+*.log
 AGENTS.md
-docs/demo/
 .DS_Store
 .vscode/
-docs/ITERATIONS.md
+docs/

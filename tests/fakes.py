@@ -12,7 +12,9 @@ from matters.knowledge.extractor import Extracted
 from matters.knowledge.model import Draft, Item
 from matters.llm import Completion, Usage
 from matters.session import Session
+from matters.terminal import Pane
 from matters.transcript import Transcript
+from matters.waiting import Running
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -79,3 +81,44 @@ class FakeExtractor:
         self, transcript: Transcript, known: Sequence[Item], projects: Mapping[str, str]
     ) -> Extracted:
         return Extracted(self.drafts, Usage(self.model, 1, 1))
+
+
+class FakePresence:
+    """Sessions that run now, as given; counts how often it was told to look again."""
+
+    def __init__(self, *running: Running) -> None:
+        self.now = {r.session_id: r for r in running}
+        self.forgotten = 0
+
+    def running(self) -> dict[str, Running]:
+        return dict(self.now)
+
+    def forget(self) -> None:
+        self.forgotten += 1
+
+
+class FakeTerminal:
+    """Panes by the pid in their foreground. The screen shown is the first of `screens`;
+    each key typed moves on to the next, if there is one. Keeps every key typed."""
+
+    name = "Rex"
+
+    def __init__(self, panes: Mapping[int, Pane], *screens: str, available: bool = True) -> None:
+        self.panes = dict(panes)
+        self.screens = list(screens) or [""]
+        self.typed: list[str] = []
+        self._available = available
+
+    def available(self) -> bool:
+        return self._available
+
+    def pane_of(self, pid: int) -> Pane | None:
+        return self.panes.get(pid)
+
+    def screen(self, pane: Pane) -> str:
+        return self.screens[0]
+
+    def type(self, pane: Pane, keys: str) -> None:
+        self.typed.append(keys)
+        if len(self.screens) > 1:
+            self.screens.pop(0)

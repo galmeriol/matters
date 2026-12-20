@@ -1,10 +1,12 @@
 from collections import defaultdict
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import quote, urlencode
 
 from matters.knowledge.model import Item
 from matters.session import Session
+from matters.waiting import Running, Waiting, waiting_in
 
 
 @dataclass(frozen=True, slots=True)
@@ -15,6 +17,7 @@ class Library:
 
     sessions: list[Session]
     knowledge: tuple[Item, ...] = ()
+    running: Mapping[str, Running] = field(default_factory=dict)  # by session id, now
 
     def session(self, session_id: str) -> Session | None:
         return next((s for s in self.sessions if s.id == session_id), None)
@@ -38,6 +41,14 @@ class Library:
             for turn in item.turns_in(session_id):
                 found[turn].append(item)
         return dict(found)
+
+    @property
+    def waiting(self) -> list[Waiting]:
+        """The running sessions that wait on you: open dialogs first, then turns done."""
+        return waiting_in(self.sessions, self.running)
+
+    def waiting_on(self, session: Session) -> Waiting | None:
+        return Waiting.of(session, self.running.get(session.id))
 
     @property
     def to_review(self) -> int:
@@ -70,6 +81,11 @@ def file_href(path: str, session: Session | None = None, turn: int = 0) -> str:
 def agent_href(session: Session, agent_id: str) -> str:
     """A subagent's run: its prompt, every step it took, and what it reported."""
     return f"/s/{quote(session.id)}/agents/{quote(agent_id)}"
+
+
+def workflow_href(session: Session, run_id: str) -> str:
+    """A workflow's run: its phases, the agents in each, and what it returned."""
+    return f"/s/{quote(session.id)}/workflows/{quote(run_id)}"
 
 
 def layer_id(session: Session, turn: int) -> str:

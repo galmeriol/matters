@@ -539,16 +539,18 @@
   // files as a tree on its left, the stack beside it, so going from file to file never
   // leaves it. Escape puts you back where you were in the turns. Without this script the
   // same links open the stack as a page.
-  // A subagent's run opens the same way, with the session's subagents on the left.
+  // A subagent's run opens the same way, with the session's subagents on the left, and a
+  // workflow's run with the session's workflows.
   const drawer = document.createElement("aside");
   drawer.className = "drawer";
   drawer.hidden = true;
   const drawerMain = document.createElement("div");
   drawerMain.className = "drawer-main";
-  const isAgent = (href) => /\/agents\/[^/]+$/.test(new URL(href, location.href).pathname);
-  const kindOf = (href) => (isAgent(href) ? "agents" : "files");
+  const runOf = (href) => new URL(href, location.href).pathname.match(/\/(agents|workflows)\/[^/]+$/)?.[1];
+  const kindOf = (href) => runOf(href) || "files";
   const sides = {};
-  for (const [kind, label] of [["files", "Edited files"], ["agents", "Subagents"]]) {
+  const KINDS = { files: "Edited files", agents: "Subagents", workflows: "Workflows" };
+  for (const [kind, label] of Object.entries(KINDS)) {
     const source = document.querySelector(`#index-${kind}`);
     if (!source) continue;
     const side = document.createElement("nav");
@@ -593,15 +595,16 @@
       document.body.classList.remove("is-loading");
     }
     const kind = kindOf(link.href);
-    const same = kind === "agents"
-      ? (a) => isAgent(a.href) && new URL(a.href).pathname === new URL(link.href).pathname
-      : (a) => a.classList.contains("file") && filePath(a.href) === filePath(link.href);
+    const same = kind === "files"
+      ? (a) => a.classList.contains("file") && filePath(a.href) === filePath(link.href)
+      : (a) => runOf(a.href) === kind && new URL(a.href).pathname === new URL(link.href).pathname;
     for (const a of document.querySelectorAll("a[data-panel]")) {
       a.classList.toggle("on", a === link || (drawer.contains(a) && same(a)));
     }
     for (const [k, side] of Object.entries(sides)) side.hidden = k !== kind;
     drawer.classList.toggle("bare", !sides[kind]);
-    drawer.setAttribute("aria-label", kind === "agents" ? "A subagent's run" : "Changes to a file");
+    const RUNS = { agents: "A subagent's run", workflows: "A workflow's run" };
+    drawer.setAttribute("aria-label", RUNS[kind] || "Changes to a file");
     if (!drawer.contains(link)) returnTo = link;
     drawerFrom = link;
     drawer.hidden = false;

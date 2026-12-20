@@ -84,6 +84,17 @@ last moved, the subagents still at work, and a Refresh link to load what came
 since. Each session has a **Copy resume command** button for picking it
 up again in Claude Code.
 
+Workflows a turn ran show as a card in that turn: their phases, the agents in
+each, and what the run returned. Open one for every agent's work and the script.
+
+Sessions open in a terminal that wait on you are listed at the top of the
+sidebar under **Waiting for you**, across projects: a question, a permission,
+another dialog, or a finished turn. The session's page says what it waits on.
+If the session runs in a Rex terminal pane, you can answer from
+the page: matters shows the dialog as the terminal does and presses the option
+you pick, or types your next ask, after checking that the pane still runs that
+session. Without Rex, answer in the session's own terminal.
+
 The sliders button at the top of the sidebar picks a theme (Paper, Warm or
 Library), Auto, Light or Dark, and the order of every session's turns. The
 choices are kept in your browser.

@@ -1,6 +1,6 @@
 [project]
 name = "matters"
-version = "0.2.1"
+version = "0.3.0"
 description = "A reading room for your Claude Code sessions: read, search and pick up where you left off."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -30,7 +30,7 @@ target-version = "py312"
 extend-exclude = [".venv.nosync"]
 
 [tool.ruff.lint]
-allowed-confusables = ["×", "–", "−"]
+allowed-confusables = ["×", "–", "−", "❯"]  # ❯: Claude Code's prompt mark, on its screens
 select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF", "N", "PTH", "C4", "PIE", "RET"]
 
 [tool.ruff.lint.per-file-ignores]
@@ -43,6 +43,8 @@ select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF", "N", "PTH", "C4", "PIE", 
 "src/matters/web/search_page.py" = ["E501"]
 "src/matters/web/file_page.py" = ["E501"]
 "src/matters/web/agent_page.py" = ["E501"]
+"src/matters/web/workflow_page.py" = ["E501"]
+"src/matters/web/waiting_view.py" = ["E501"]
 "src/matters/web/work_views.py" = ["E501"]
 "src/matters/web/picker.py" = ["E501"]
 "src/matters/knowledge/extractor.py" = ["E501"]

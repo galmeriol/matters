@@ -228,6 +228,7 @@ class AgentRun:
     tokens: int | None = None
     tool_uses: int | None = None
     background: bool = False
+    phase: str = ""  # the workflow phase it ran in, for an agent a workflow started
 
     @property
     def steps(self) -> tuple[Entry, ...]:
@@ -235,11 +236,11 @@ class AgentRun:
 
     @property
     def finished(self) -> bool:
-        return self.status not in ("", "running", "async_launched")
+        return is_settled(self.status)
 
     @property
     def failed(self) -> bool:
-        return self.status in ("failed", "error", "killed")
+        return is_failure(self.status)
 
     @property
     def state(self) -> Literal["done", "failed", "open"]:
@@ -256,6 +257,77 @@ class AgentRun:
         return not self.finished and is_recent(self.last_at, now)
 
 
+def is_settled(status: str) -> bool:
+    """A status that says how something in the background ended."""
+    return status not in ("", "running", "pending", "async_launched")
+
+
+def is_failure(status: str) -> bool:
+    return status in ("failed", "error", "killed", "stopped")
+
+
+@dataclass(frozen=True, slots=True)
+class Phase:
+    """A stage a workflow named for itself, such as Review then Verify."""
+
+    title: str
+    detail: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class WorkflowRun:
+    """A workflow the assistant ran: a script that sent agents off in named phases, in the
+    background. The call starts it and returns at once; its agents keep their own
+    journals; a notice (or the run's own record) says how it ended and what it returned."""
+
+    id: str  # the run's id, as the tool names it
+    call_id: str  # the tool call that started it
+    name: str
+    description: str = ""
+    phases: tuple[Phase, ...] = ()
+    agents: tuple[AgentRun, ...] = ()
+    status: str = ""  # "completed", "failed", "killed"…; empty while nothing says
+    result: str = ""  # what the script returned, as the session got it back
+    error: str = ""  # why it could not start or failed, in the tool's words
+    started_at: str | None = None
+    duration_ms: int | None = None
+    tokens: int | None = None
+    agent_count: int | None = None  # as the run counted them; its journals may be fewer
+    script: str = ""
+
+    @property
+    def finished(self) -> bool:
+        return is_settled(self.status) or bool(self.error)
+
+    @property
+    def failed(self) -> bool:
+        return is_failure(self.status) or bool(self.error)
+
+    @property
+    def state(self) -> Literal["done", "failed", "open"]:
+        return "failed" if self.failed else "done" if self.finished else "open"
+
+    @property
+    def stages(self) -> list[tuple[Phase, list[AgentRun]]]:
+        """Each phase with the agents that ran in it, in the script's order; phases its
+        agents named but the script did not declare come after, and agents in no phase
+        last, under an untitled one."""
+        declared = list(self.phases)
+        named = {p.title for p in declared}
+        extra = dict.fromkeys(a.phase for a in self.agents if a.phase not in named)
+        stages = [*declared, *(Phase(title) for title in extra)]
+        return [(p, [a for a in self.agents if a.phase == p.title]) for p in stages]
+
+    @property
+    def last_at(self) -> datetime | None:
+        times = [moment(self.started_at), *(a.last_at for a in self.agents)]
+        return max((at for at in times if at), default=None)
+
+    def is_running(self, now: datetime) -> bool:
+        """Nothing says it ended, and it started or one of its agents moved lately."""
+        return not self.finished and is_recent(self.last_at, now)
+
+
 @dataclass(frozen=True, slots=True)
 class Session:
     """A session from any tool, in the shape the rest of the system relies on."""
@@ -268,9 +340,28 @@ class Session:
     started_at: str | None = None
     ended_at: str | None = None
     agents: tuple[AgentRun, ...] = ()
+    workflows: tuple[WorkflowRun, ...] = ()
 
     def agent(self, agent_id: str) -> AgentRun | None:
-        return next((a for a in self.agents if a.id == agent_id), None)
+        """A subagent it started, itself or through one of its workflows."""
+        every = (*self.agents, *(a for w in self.workflows for a in w.agents))
+        return next((a for a in every if a.id == agent_id), None)
+
+    def workflow(self, run_id: str) -> WorkflowRun | None:
+        return next((w for w in self.workflows if w.id == run_id), None)
+
+    def workflow_of(self, agent_id: str) -> WorkflowRun | None:
+        """The workflow an agent ran in, if a workflow started it."""
+        return next((w for w in self.workflows if any(a.id == agent_id for a in w.agents)), None)
+
+    def workflows_in(self, turn: Turn) -> list[WorkflowRun]:
+        """The workflows a turn's calls started, in the order it started them."""
+        ids = [call.id for call in turn.tool_calls if call.id]
+        return [w for i in ids for w in self.workflows if w.call_id == i]
+
+    def started_in(self) -> dict[str, int]:
+        """Workflow run id -> the turn whose call started it."""
+        return {w.id: turn.number for turn in self.turns for w in self.workflows_in(turn)}
 
     def agent_for(self, call_id: str) -> AgentRun | None:
         """The run a tool call started."""
@@ -281,11 +372,13 @@ class Session:
         return [run for call in turn.tool_calls if (run := self.agent_for(call.id))]
 
     def spawned_in(self) -> dict[str, int]:
-        """Agent id -> the turn whose call started it."""
+        """Agent id -> the turn whose call started it, or started the workflow it ran in."""
         found: dict[str, int] = {}
         for turn in self.turns:
             for run in self.agents_in(turn):
                 found.setdefault(run.id, turn.number)
+            for flow in self.workflows_in(turn):
+                found.update((run.id, turn.number) for run in flow.agents if run.id not in found)
         return found
 
     @property
@@ -300,6 +393,7 @@ class Session:
     def last_activity(self) -> datetime | None:
         """The last thing recorded anywhere in it: its own journal or a subagent's."""
         times = [self.end, *(run.last_at for run in self.agents)]
+        times += [run.last_at for run in self.workflows]
         return max((at for at in times if at), default=None)
 
     def is_live(self, now: datetime) -> bool:

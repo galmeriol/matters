@@ -10,6 +10,7 @@ from pathlib import Path
 from matters.session import Session
 from matters.sources.claude_agents import AGENT_TOOLS, AgentFile, Notices, last_changed, runs
 from matters.sources.claude_records import Journal
+from matters.sources.claude_workflows import WORKFLOW_TOOLS, workflows
 
 
 class ClaudeCode:
@@ -36,9 +37,9 @@ class ClaudeCode:
 
 
 def read_session(path: Path) -> Session:
-    """A session's journal, with the subagents it started."""
+    """A session's journal, with the subagents and the workflows it started."""
     journal = Journal.read(path)
-    calls = journal.calls_to(AGENT_TOOLS)
     notices = Notices.from_records(list(journal.records))
-    agents = runs(calls, AgentFile.all_beside(path), notices)
-    return journal.to_session(path, tuple(agents))
+    agents = runs(journal.calls_to(AGENT_TOOLS), AgentFile.all_beside(path), notices)
+    flows = workflows(journal.calls_to(WORKFLOW_TOOLS), path, notices)
+    return journal.to_session(path, tuple(agents), tuple(flows))
